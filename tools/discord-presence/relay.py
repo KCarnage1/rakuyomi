@@ -8,20 +8,26 @@ open and forwards them to Discord's local Rich Presence (IPC) interface.
 Usage:
     python3 relay.py
 
-Then in Rakuyomi: Settings > Discord status relay > http://THIS_PC_IP:6473
+It prints an address like http://KEY@192.168.1.20:6473. Put that whole
+address in Rakuyomi: Settings > Discord status relay. The KEY stops other
+devices on your network from changing your status.
 Only the Python standard library is needed.
 """
 
 import argparse
+import base64
+import hmac
 import json
 import os
+import secrets
 import socket
 import struct
 import sys
 import threading
 import time
 import uuid
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 OP_HANDSHAKE, OP_FRAME, OP_CLOSE = 0, 1, 2
 MAX_BODY = 16 * 1024
@@ -29,6 +35,8 @@ MAX_TEXT = 128  # Discord rejects activity strings longer than this
 # public ID of the "Rakuyomi" Discord application; its "logo" art asset is logo.png
 DEFAULT_CLIENT_ID = "1577624881481383936"
 LOGO_ASSET = "logo"
+IPC_TIMEOUT = 5
+KEY_FILE = Path.home() / ".rakuyomi-discord-relay-key"
 
 
 def ipc_paths():
@@ -78,6 +86,10 @@ def build_activity(presence, started_at):
     return activity
 
 
+class DiscordRejected(Exception):
+    pass
+
+
 class DiscordIpc:
     def __init__(self, client_id):
         self.client_id = client_id
@@ -90,9 +102,11 @@ class DiscordIpc:
                     conn = open(path, "r+b", buffering=0)
                 else:
                     conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    conn.settimeout(IPC_TIMEOUT)
                     conn.connect(path)
             except OSError:
                 continue
+            # shortcut: Windows named pipes get no read timeout, a hung Discord can stall updates there
             self.conn = conn
             self._send(OP_HANDSHAKE, {"v": 1, "client_id": self.client_id})
             op, reply = self._recv()
@@ -133,7 +147,9 @@ class DiscordIpc:
                     "args": {"pid": os.getpid(), "activity": activity},
                     "nonce": str(uuid.uuid4()),
                 })
-                self._recv()
+                op, reply = self._recv()
+                if op == OP_CLOSE or reply.get("evt") == "ERROR":
+                    raise DiscordRejected(f"Discord rejected the status: {reply.get('data', reply)}")
                 return
             except (OSError, ConnectionError, struct.error, ValueError):
                 self.close()
@@ -184,11 +200,26 @@ class Relay:
                     self.current_manga = None
 
 
-def make_handler(relay):
+def key_matches(header, key):
+    """Checks an `Authorization: Basic` header whose username is the relay key."""
+    if not header or not header.startswith("Basic "):
+        return False
+    try:
+        username = base64.b64decode(header[6:], validate=True).decode().split(":", 1)[0]
+    except (ValueError, UnicodeDecodeError):
+        return False
+    return hmac.compare_digest(username.encode(), key.encode())
+
+
+def make_handler(relay, key):
     class Handler(BaseHTTPRequestHandler):
+        timeout = 10  # a client that stops sending mid-request is dropped
+
         def do_POST(self):
             if self.path != "/presence":
                 return self._reply(404, "not found")
+            if not key_matches(self.headers.get("Authorization"), key):
+                return self._reply(401, "wrong or missing relay key")
             length = int(self.headers.get("Content-Length") or 0)
             if not 0 < length <= MAX_BODY:
                 return self._reply(413, "body too large or empty")
@@ -221,6 +252,20 @@ def make_handler(relay):
     return Handler
 
 
+def load_key(path):
+    """Returns the saved relay key, creating one on first run."""
+    try:
+        key = path.read_text().strip()
+        if key:
+            return key
+    except FileNotFoundError:
+        pass
+    key = secrets.token_urlsafe(16)
+    path.write_text(key)
+    path.chmod(0o600)
+    return key
+
+
 def lan_ip():
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
@@ -238,12 +283,14 @@ def main():
     parser.add_argument("--port", type=int, default=6473)
     parser.add_argument("--idle-minutes", type=float, default=15,
                         help="clear the status after this long without updates")
+    parser.add_argument("--key", default=os.environ.get("RAKUYOMI_DISCORD_RELAY_KEY"),
+                        help=f"relay key (default: generated once and kept in {KEY_FILE})")
     args = parser.parse_args()
+    key = args.key or load_key(KEY_FILE)
     relay = Relay(DiscordIpc(args.client_id), args.idle_minutes * 60)
     threading.Thread(target=relay.clear_when_idle, daemon=True).start()
-    # shortcut: no auth, anyone on your Wi-Fi can set your status text; add a token if you use shared networks
-    server = HTTPServer((args.host, args.port), make_handler(relay))
-    print(f"Relay running. In Rakuyomi set Discord status relay to: http://{lan_ip()}:{args.port}")
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(relay, key))
+    print(f"Relay running. In Rakuyomi set Discord status relay to: http://{key}@{lan_ip()}:{args.port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -21,9 +21,13 @@ for example when the e-reader goes to sleep.
    python3 relay.py
    ```
 
-   It prints the address to use, such as `http://192.168.1.20:6473`.
+   It prints the address to use, such as
+   `http://fiVR9CaayhHhOS4N0TRNvQ@192.168.1.20:6473`. The part before the `@`
+   is a key that stops other devices on your network from changing your
+   status. The relay creates it on first run and keeps it in
+   `~/.rakuyomi-discord-relay-key`, so the address stays the same.
 2. **Point Rakuyomi at it.** In Rakuyomi, open **Settings**, then under
-   **Network** set **Discord status relay** to that address.
+   **Network** set **Discord status relay** to that whole address.
 3. Open a chapter. Your Discord status should change within a few seconds.
 
 Leave the field empty to turn the feature off.
@@ -37,12 +41,10 @@ name `logo`, and start the relay with `--client-id YOUR_APPLICATION_ID`.
 
 - **"Discord desktop app not found"**: Discord must be running on the same
   computer as the relay. The browser version of Discord does not work.
-- **Nothing happens**: open the relay address in a browser on your phone or
-  e-reader's network. It should say "Rakuyomi Discord relay is running". If
-  not, your firewall may be blocking port 6473.
+- **Nothing happens**: open `http://YOUR_PC_IP:6473` in a browser on a phone
+  on the same network. It should say "Rakuyomi Discord relay is running". If
+  not, your firewall may be blocking port 6473. If the relay prints nothing
+  when you open a chapter, check that the key in Rakuyomi matches the one the
+  relay printed.
 - **Status shows the wrong activity**: in Discord, check that
   **Settings > Activity Privacy > Share your detected activities** is on.
-
-The relay accepts updates from any device on your network, so on shared Wi-Fi
-someone else could change the status text. Stop the relay when you are not
-on your home network.

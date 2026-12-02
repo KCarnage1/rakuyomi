@@ -1,4 +1,5 @@
 """Run: python3 -m unittest tools/discord-presence/test_relay.py (Linux/macOS)."""
+import base64
 import json
 import os
 import socket
@@ -7,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from http.server import HTTPServer
 
@@ -17,8 +19,9 @@ import relay  # noqa: E402
 class FakeDiscord:
     """Accepts one IPC client, answers the handshake and records frames."""
 
-    def __init__(self, path):
+    def __init__(self, path, reject=False):
         self.frames = []
+        self.reject = reject
         self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.server.bind(path)
         self.server.listen(1)
@@ -42,7 +45,8 @@ class FakeDiscord:
             except ConnectionError:
                 return
             self.frames.append((op, payload))
-            conn.sendall(relay.encode_frame(1, {"evt": "READY" if op == 0 else None, "data": {}}))
+            evt = "READY" if op == 0 else ("ERROR" if self.reject else None)
+            conn.sendall(relay.encode_frame(1, {"evt": evt, "data": {"message": "bad activity"}}))
 
 
 class RelayTest(unittest.TestCase):
@@ -59,22 +63,43 @@ class RelayTest(unittest.TestCase):
                          {"large_image": relay.LOGO_ASSET, "large_text": "Rakuyomi"})
         self.assertLessEqual(len(relay.build_activity({"manga": "x" * 500}, 0)["details"]), 128)
 
+    def start(self, tmp, reject=False):
+        os.environ["XDG_RUNTIME_DIR"] = tmp
+        discord = FakeDiscord(os.path.join(tmp, "discord-ipc-0"), reject)
+        server = HTTPServer(("127.0.0.1", 0), relay.make_handler(
+            relay.Relay(relay.DiscordIpc("123"), 900), "k3y"))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}/presence"
+
+        def post(body, key="k3y"):
+            headers = {"Content-Type": "application/json"}
+            if key:
+                headers["Authorization"] = "Basic " + base64.b64encode(f"{key}:".encode()).decode()
+            try:
+                return urllib.request.urlopen(urllib.request.Request(url, json.dumps(body).encode(), headers)).status
+            except urllib.error.HTTPError as e:
+                return e.code
+
+        return discord, post
+
+    def test_rejects_wrong_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            discord, post = self.start(tmp)
+            self.assertEqual(post({"manga": "X"}, key=None), 401)
+            self.assertEqual(post({"manga": "X"}, key="nope"), 401)
+            self.assertEqual(discord.frames, [])
+
+    def test_reports_discord_rejection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            discord, post = self.start(tmp, reject=True)
+            self.assertEqual(post({"manga": "X"}), 502)
+
     def test_http_to_discord_ipc(self):
         with tempfile.TemporaryDirectory() as tmp:
-            os.environ["XDG_RUNTIME_DIR"] = tmp
-            discord = FakeDiscord(os.path.join(tmp, "discord-ipc-0"))
-            server = HTTPServer(("127.0.0.1", 0), relay.make_handler(
-                relay.Relay(relay.DiscordIpc("123"), 900)))
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            url = f"http://127.0.0.1:{server.server_port}/presence"
-
-            def post(body):
-                req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
-                return urllib.request.urlopen(req).status
-
+            discord, post = self.start(tmp)
             self.assertEqual(post({"manga": "Frieren", "chapter": "Ch. 42"}), 204)
             self.assertEqual(post({"manga": None}), 204)
-            server.shutdown()
 
             self.assertEqual(discord.frames[0], (0, {"v": 1, "client_id": "123"}))
             first = discord.frames[1][1]

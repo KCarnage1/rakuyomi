@@ -1743,6 +1743,8 @@ impl Database {
         Ok(())
     }
 
+    /// Sets the library title of a manga in `manga_state`. `None` clears it,
+    /// so the source's title is shown again.
     pub async fn upsert_manga_custom_title(
         &self,
         manga_id: &MangaId,

@@ -54,7 +54,21 @@ local MangaReader = {
 --- If a file is already being displayed, it will be replaced.
 ---
 --- @param options MangaReaderOptions
+-- the relay clears a status it has not heard about for 15 minutes, so keep it alive while reading
+local DISCORD_HEARTBEAT_SECONDS = 300
+
+local function discordHeartbeat()
+  if MangaReader.discord_presence ~= nil then
+    Backend.setDiscordPresence(MangaReader.discord_presence)
+    UIManager:scheduleIn(DISCORD_HEARTBEAT_SECONDS, discordHeartbeat)
+  end
+end
+
 function MangaReader:show(options)
+  UIManager:unschedule(discordHeartbeat)
+  self.discord_presence = options.discord_presence
+  discordHeartbeat()
+
   self.on_return_callback = options.on_return_callback
   self.on_end_of_book_callback = options.on_end_of_book_callback
   self.on_beginning_of_book_callback = options.on_beginning_of_book_callback
@@ -271,8 +285,6 @@ function MangaReader:closeReaderUi(done_callback)
       FileManager:showFiles(path)
     end
 
-    Backend.setDiscordPresence(nil);
-
     (done_callback or function() end)()
 
     MangaReader:clean()
@@ -370,6 +382,12 @@ function MangaReader:onReaderUiCloseWidget()
 
   if self.on_close_book_callback ~= nil then
     self.on_close_book_callback(self.chapter)
+  end
+
+  UIManager:unschedule(discordHeartbeat)
+  if self.discord_presence ~= nil then
+    self.discord_presence = nil
+    Backend.setDiscordPresence(nil)
   end
 
   self.is_showing = false

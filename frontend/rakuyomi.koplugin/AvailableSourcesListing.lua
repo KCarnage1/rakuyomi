@@ -596,14 +596,18 @@ function AvailableSourcesListing:updateAllSources()
       end
     end
 
-    local installed_sources_response = Backend.listInstalledSources()
-    if installed_sources_response.type ~= 'ERROR' then
-      self.installed_sources = installed_sources_response.body
-    end
-    self:patchTitleBar()
-    self:updateItems()
-
     local text = T(_("Updated %1 of %2 sources."), updated, #outdated)
+
+    local installed_sources_response = Backend.listInstalledSources()
+    if installed_sources_response.type == 'ERROR' then
+      text = text .. "\n\n" .. _("Could not refresh the list, reopen it to see the new versions:") ..
+          "\n" .. tostring(installed_sources_response.message)
+    else
+      self.installed_sources = installed_sources_response.body
+      self:patchTitleBar()
+      self:updateItems()
+    end
+
     if #failed > 0 then
       text = text .. "\n\n" .. _("Not updated:") .. "\n" .. table.concat(failed, "\n")
     end
