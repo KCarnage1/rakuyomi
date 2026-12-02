@@ -73,11 +73,10 @@ mod tests {
             },
         );
 
-        let (mut socket, _) =
-            tokio::time::timeout(Duration::from_secs(10), listener.accept())
-                .await
-                .expect("relay was never contacted")
-                .unwrap();
+        let (mut socket, _) = tokio::time::timeout(Duration::from_secs(10), listener.accept())
+            .await
+            .expect("relay was never contacted")
+            .unwrap();
         let mut request = Vec::new();
         let mut buf = [0u8; 4096];
         while !String::from_utf8_lossy(&request).contains("\"Ch. 42\"") {
@@ -94,6 +93,8 @@ mod tests {
         assert!(request.starts_with("POST /presence "));
         assert!(request.contains("\"manga\":\"Frieren\""));
         // "secret:" in base64
-        assert!(request.to_lowercase().contains("authorization: basic c2vjcmv0og=="));
+        assert!(request
+            .to_lowercase()
+            .contains("authorization: basic c2vjcmv0og=="));
     }
 }

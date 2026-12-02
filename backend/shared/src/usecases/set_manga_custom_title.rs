@@ -17,7 +17,9 @@ pub async fn set_manga_custom_title(
 
     if let Some(title) = custom_title {
         if title.chars().count() > MAX_TITLE_CHARS {
-            return Err(anyhow!("Title is longer than {MAX_TITLE_CHARS} characters."));
+            return Err(anyhow!(
+                "Title is longer than {MAX_TITLE_CHARS} characters."
+            ));
         }
     }
 
@@ -48,7 +50,10 @@ mod tests {
         set_manga_custom_title(&db, manga_id.clone(), Some("  My Title ".into()))
             .await
             .unwrap();
-        assert_eq!(stored_title(&db, &manga_id).await.as_deref(), Some("My Title"));
+        assert_eq!(
+            stored_title(&db, &manga_id).await.as_deref(),
+            Some("My Title")
+        );
 
         set_manga_custom_title(&db, manga_id.clone(), Some("   ".into()))
             .await
