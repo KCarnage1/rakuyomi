@@ -271,6 +271,8 @@ function MangaReader:closeReaderUi(done_callback)
       FileManager:showFiles(path)
     end
 
+    Backend.setDiscordPresence(nil);
+
     (done_callback or function() end)()
 
     MangaReader:clean()
