@@ -560,6 +560,11 @@ function LibraryView:openRenameDialog(manga)
           is_enter_default = true,
           callback = function()
             local title = dialog:getInputText()
+            if title:match("^%s*(.-)%s*$") == manga.title then
+              -- unchanged: saving would pin the current source title and hide later renames by the source
+              UIManager:close(dialog)
+              return
+            end
             local response = Backend.setCustomTitle(manga.source.id, manga.id, title)
             if response.type == 'ERROR' then
               -- keep the dialog open so the typed title is not lost
