@@ -563,10 +563,13 @@ function AvailableSourcesListing:findOutdatedSources()
     installed_by_key[src.id .. "@" .. (src.source_of_source or "")] = src
   end
 
-  local outdated = {}
+  local outdated, seen = {}, {}
   for __, src in ipairs(self.available_sources) do
-    local installed = installed_by_key[src.id .. "@" .. (src.source_of_source or "")]
-    if installed and version_less(installed.version, src.version) then
+    local key = src.id .. "@" .. (src.source_of_source or "")
+    local installed = installed_by_key[key]
+    -- source lists can publish the same source twice; count and install it once
+    if installed and not seen[key] and version_less(installed.version, src.version) then
+      seen[key] = true
       outdated[#outdated + 1] = src
     end
   end
@@ -581,8 +584,18 @@ function AvailableSourcesListing:updateAllSources()
   Trapper:wrap(function()
     local outdated = self:findOutdatedSources()
     local updated, failed = 0, {}
+    -- multi-language APK entries are `<package>:<lang>`; once one asks for a
+    -- language choice, skip its siblings instead of downloading the APK again
+    local needs_selection = {}
+    local function package_of(src)
+      return src.id:match("^[^:]+") .. "@" .. (src.source_of_source or "")
+    end
 
     for i, src in ipairs(outdated) do
+      if needs_selection[package_of(src)] then
+        failed[#failed + 1] = src.name .. ": " .. _("tap it to choose languages")
+        goto continue
+      end
       local response = LoadingDialog:showAndRun(
         T(_("Updating %1 (%2/%3)..."), src.name, i, #outdated),
         function() return Backend.installSource(src.id, src.source_of_source, nil) end
@@ -591,10 +604,12 @@ function AvailableSourcesListing:updateAllSources()
       if response.type == 'ERROR' then
         failed[#failed + 1] = src.name .. ": " .. tostring(response.message)
       elseif response.body.type == 'selection_required' then
+        needs_selection[package_of(src)] = true
         failed[#failed + 1] = src.name .. ": " .. _("tap it to choose languages")
       else
         updated = updated + 1
       end
+      ::continue::
     end
 
     local text = T(_("Updated %1 of %2 sources."), updated, #outdated)
