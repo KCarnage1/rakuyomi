@@ -12,6 +12,7 @@ local Backend = require("Backend")
 local shallow_clone = require("utils/shallowClone")
 local CbzDocument = require("extensions/CbzDocument")
 local realpath = require("ffi/util").realpath
+local lfs = require("libs/libkoreader-lfs")
 
 local Testing = require('testing')
 
@@ -263,7 +264,11 @@ function MangaReader:closeReaderUi(done_callback)
     if FileManager.instance ~= nil then
       FileManager.instance:reinit()
     else
-      FileManager:showFiles(MangaReader.filemanager_path)
+      local path = MangaReader.filemanager_path
+      if path and lfs.attributes(path, "mode") ~= "directory" then
+        path = nil
+      end
+      FileManager:showFiles(path)
     end
 
     (done_callback or function() end)()
