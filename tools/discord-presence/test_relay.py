@@ -54,7 +54,9 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(activity["state"], "Ch. 42")
         self.assertEqual(activity["assets"]["large_image"], "https://example.com/c.jpg")
         self.assertIsNone(relay.build_activity({"manga": None}, 0))
-        self.assertNotIn("assets", relay.build_activity({"manga": "X", "cover_url": "http://insecure"}, 0))
+        self.assertEqual(activity["assets"]["small_image"], relay.LOGO_ASSET)
+        self.assertEqual(relay.build_activity({"manga": "X", "cover_url": "http://insecure"}, 0)["assets"],
+                         {"large_image": relay.LOGO_ASSET, "large_text": "Rakuyomi"})
         self.assertLessEqual(len(relay.build_activity({"manga": "x" * 500}, 0)["details"]), 128)
 
     def test_http_to_discord_ipc(self):

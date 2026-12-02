@@ -6,7 +6,7 @@ Wi-Fi to this script, which runs on a computer with the Discord desktop app
 open and forwards them to Discord's local Rich Presence (IPC) interface.
 
 Usage:
-    python3 relay.py --client-id YOUR_DISCORD_APPLICATION_ID
+    python3 relay.py
 
 Then in Rakuyomi: Settings > Discord status relay > http://THIS_PC_IP:6473
 Only the Python standard library is needed.
@@ -26,6 +26,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 OP_HANDSHAKE, OP_FRAME, OP_CLOSE = 0, 1, 2
 MAX_BODY = 16 * 1024
 MAX_TEXT = 128  # Discord rejects activity strings longer than this
+# public ID of the "Rakuyomi" Discord application; its "logo" art asset is logo.png
+DEFAULT_CLIENT_ID = "1577624881481383936"
+LOGO_ASSET = "logo"
 
 
 def ipc_paths():
@@ -65,12 +68,13 @@ def build_activity(presence, started_at):
     chapter = clip(presence.get("chapter"))
     if chapter:
         activity["state"] = chapter
+    source = clip(presence.get("source"))
     cover = presence.get("cover_url")
     if isinstance(cover, str) and cover.startswith("https://") and len(cover) <= 256:
-        activity["assets"] = {"large_image": cover, "large_text": manga}
-        source = clip(presence.get("source"))
-        if source:
-            activity["assets"]["small_text"] = source
+        activity["assets"] = {"large_image": cover, "large_text": manga,
+                              "small_image": LOGO_ASSET, "small_text": source or "Rakuyomi"}
+    else:
+        activity["assets"] = {"large_image": LOGO_ASSET, "large_text": source or "Rakuyomi"}
     return activity
 
 
@@ -228,16 +232,13 @@ def lan_ip():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--client-id", default=os.environ.get("RAKUYOMI_DISCORD_CLIENT_ID"),
-                        help="Application ID from discord.com/developers/applications")
+    parser.add_argument("--client-id", default=os.environ.get("RAKUYOMI_DISCORD_CLIENT_ID", DEFAULT_CLIENT_ID),
+                        help="Discord application ID (default: the official Rakuyomi app)")
     parser.add_argument("--host", default="0.0.0.0", help="address to listen on (default: all)")
     parser.add_argument("--port", type=int, default=6473)
     parser.add_argument("--idle-minutes", type=float, default=15,
                         help="clear the status after this long without updates")
     args = parser.parse_args()
-    if not args.client_id:
-        parser.error("--client-id is required (or set RAKUYOMI_DISCORD_CLIENT_ID)")
-
     relay = Relay(DiscordIpc(args.client_id), args.idle_minutes * 60)
     threading.Thread(target=relay.clear_when_idle, daemon=True).start()
     # shortcut: no auth, anyone on your Wi-Fi can set your status text; add a token if you use shared networks

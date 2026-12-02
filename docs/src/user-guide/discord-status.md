@@ -13,24 +13,25 @@ for example when the e-reader goes to sleep.
 
 ## Setup
 
-1. **Create a Discord application.** Go to
-   <https://discord.com/developers/applications>, click **New Application**
-   and name it `Rakuyomi`. Discord shows this name in your status
-   ("Playing Rakuyomi"). Copy the **Application ID**.
-2. **Run the relay** on the computer with Discord. It needs Python 3 and
+1. **Run the relay** on the computer with Discord. It needs Python 3 and
    nothing else. The script is `tools/discord-presence/relay.py` in this
    repository:
 
    ```sh
-   python3 relay.py --client-id YOUR_APPLICATION_ID
+   python3 relay.py
    ```
 
    It prints the address to use, such as `http://192.168.1.20:6473`.
-3. **Point Rakuyomi at it.** In Rakuyomi, open **Settings**, then under
+2. **Point Rakuyomi at it.** In Rakuyomi, open **Settings**, then under
    **Network** set **Discord status relay** to that address.
-4. Open a chapter. Your Discord status should change within a few seconds.
+3. Open a chapter. Your Discord status should change within a few seconds.
 
 Leave the field empty to turn the feature off.
+
+The relay uses the official Rakuyomi Discord application by default. To use
+your own, create one at <https://discord.com/developers/applications>, upload
+`tools/discord-presence/logo.png` under **Rich Presence > Art Assets** with the
+name `logo`, and start the relay with `--client-id YOUR_APPLICATION_ID`.
 
 ## Troubleshooting
 
