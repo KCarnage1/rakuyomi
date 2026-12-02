@@ -59,7 +59,8 @@ local DISCORD_HEARTBEAT_SECONDS = 300
 
 local function discordHeartbeat()
   if MangaReader.discord_presence ~= nil then
-    Backend.setDiscordPresence(MangaReader.discord_presence)
+    -- the backend may already be stopped (auto-stop); Discord status is never worth an error
+    pcall(Backend.setDiscordPresence, MangaReader.discord_presence)
     UIManager:scheduleIn(DISCORD_HEARTBEAT_SECONDS, discordHeartbeat)
   end
 end
@@ -387,7 +388,7 @@ function MangaReader:onReaderUiCloseWidget()
   UIManager:unschedule(discordHeartbeat)
   if self.discord_presence ~= nil then
     self.discord_presence = nil
-    Backend.setDiscordPresence(nil)
+    pcall(Backend.setDiscordPresence, nil)
   end
 
   self.is_showing = false

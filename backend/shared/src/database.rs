@@ -243,7 +243,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -317,7 +317,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -391,7 +391,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -465,7 +465,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -539,7 +539,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -613,7 +613,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -687,7 +687,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -761,7 +761,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -835,7 +835,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -909,7 +909,7 @@ impl Database {
                     SELECT
                         ml.source_id,
                         ml.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2533,7 +2533,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2609,7 +2609,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2685,7 +2685,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2761,7 +2761,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2837,7 +2837,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2913,7 +2913,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -2989,7 +2989,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -3065,7 +3065,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -3141,7 +3141,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,
@@ -3217,7 +3217,7 @@ impl Database {
                     SELECT
                         pm.source_id,
                         pm.manga_id,
-                        COALESCE(ms.custom_title, mi.title) AS "title!",
+                        COALESCE(ms.custom_title, mi.title) AS "title?",
                         mi.author,
                         mi.artist,
                         mi.cover_url,

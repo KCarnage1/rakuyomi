@@ -19,9 +19,10 @@ import relay  # noqa: E402
 class FakeDiscord:
     """Accepts one IPC client, answers the handshake and records frames."""
 
-    def __init__(self, path, reject=False):
+    def __init__(self, path, reject=False, chatty=False):
         self.frames = []
         self.reject = reject
+        self.chatty = chatty
         self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.server.bind(path)
         self.server.listen(1)
@@ -45,8 +46,18 @@ class FakeDiscord:
             except ConnectionError:
                 return
             self.frames.append((op, payload))
-            evt = "READY" if op == 0 else ("ERROR" if self.reject else None)
-            conn.sendall(relay.encode_frame(1, {"evt": evt, "data": {"message": "bad activity"}}))
+            if op == relay.OP_PONG:
+                continue
+            if op == 0:
+                conn.sendall(relay.encode_frame(1, {"evt": "READY", "data": {}}))
+                continue
+            if self.chatty:
+                # a ping and an unrelated event arrive before the real reply
+                conn.sendall(relay.encode_frame(relay.OP_PING, {"n": 1}))
+                conn.sendall(relay.encode_frame(1, {"evt": "ACTIVITY_JOIN", "nonce": None}))
+            evt = "ERROR" if self.reject else None
+            conn.sendall(relay.encode_frame(1, {"evt": evt, "nonce": payload.get("nonce"),
+                                                "data": {"message": "bad activity"}}))
 
 
 class RelayTest(unittest.TestCase):
@@ -63,9 +74,9 @@ class RelayTest(unittest.TestCase):
                          {"large_image": relay.LOGO_ASSET, "large_text": "Rakuyomi"})
         self.assertLessEqual(len(relay.build_activity({"manga": "x" * 500}, 0)["details"]), 128)
 
-    def start(self, tmp, reject=False):
+    def start(self, tmp, reject=False, chatty=False):
         os.environ["XDG_RUNTIME_DIR"] = tmp
-        discord = FakeDiscord(os.path.join(tmp, "discord-ipc-0"), reject)
+        discord = FakeDiscord(os.path.join(tmp, "discord-ipc-0"), reject, chatty)
         server = HTTPServer(("127.0.0.1", 0), relay.make_handler(
             relay.Relay(relay.DiscordIpc("123"), 900), "k3y"))
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -89,6 +100,32 @@ class RelayTest(unittest.TestCase):
             self.assertEqual(post({"manga": "X"}, key=None), 401)
             self.assertEqual(post({"manga": "X"}, key="nope"), 401)
             self.assertEqual(discord.frames, [])
+
+    def test_answers_ping_and_waits_for_own_reply(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            discord, post = self.start(tmp, chatty=True)
+            self.assertEqual(post({"manga": "Frieren"}), 204)
+            self.assertEqual(post({"manga": None}), 204)
+            self.assertIn((relay.OP_PONG, {"n": 1}), discord.frames)
+
+    def test_failed_clear_is_retried(self):
+        class FlakyIpc:
+            def __init__(self):
+                self.calls = []
+
+            def set_activity(self, activity):
+                self.calls.append(activity)
+                if activity is None and len(self.calls) == 2:
+                    raise OSError("discord went away")
+
+        ipc = FlakyIpc()
+        r = relay.Relay(ipc, 0)
+        r.update({"manga": "Frieren"})
+        with self.assertRaises(OSError):
+            r.update({"manga": None})
+        self.assertEqual(r.current_manga, "Frieren")  # still known, so the idle sweep retries
+        r.update({"manga": None})
+        self.assertIsNone(r.current_manga)
 
     def test_reports_discord_rejection(self):
         with tempfile.TemporaryDirectory() as tmp:

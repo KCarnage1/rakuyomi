@@ -29,7 +29,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-OP_HANDSHAKE, OP_FRAME, OP_CLOSE = 0, 1, 2
+OP_HANDSHAKE, OP_FRAME, OP_CLOSE, OP_PING, OP_PONG = 0, 1, 2, 3, 4
 MAX_BODY = 16 * 1024
 MAX_TEXT = 128  # Discord rejects activity strings longer than this
 # public ID of the "Rakuyomi" Discord application; its "logo" art asset is logo.png
@@ -133,8 +133,14 @@ class DiscordIpc:
         return buf
 
     def _recv(self):
-        op, length = struct.unpack("<II", self._read(8))
-        return op, json.loads(self._read(length) or b"{}")
+        """Reads the next frame, answering Discord's pings on the way."""
+        while True:
+            op, length = struct.unpack("<II", self._read(8))
+            payload = json.loads(self._read(length) or b"{}")
+            if op == OP_PING:
+                self._send(OP_PONG, payload)
+                continue
+            return op, payload
 
     def set_activity(self, activity):
         # one reconnect attempt covers Discord being restarted while we run
@@ -142,13 +148,23 @@ class DiscordIpc:
             try:
                 if self.conn is None:
                     self._connect()
+                nonce = str(uuid.uuid4())
                 self._send(OP_FRAME, {
                     "cmd": "SET_ACTIVITY",
                     "args": {"pid": os.getpid(), "activity": activity},
-                    "nonce": str(uuid.uuid4()),
+                    "nonce": nonce,
                 })
-                op, reply = self._recv()
-                if op == OP_CLOSE or reply.get("evt") == "ERROR":
+                # one deadline for the whole exchange, not per read, so a chatty Discord cannot stall us
+                deadline = time.monotonic() + IPC_TIMEOUT
+                while True:
+                    op, reply = self._recv()
+                    if op == OP_CLOSE:
+                        raise ConnectionError(f"Discord closed the connection: {reply}")
+                    if reply.get("nonce") == nonce:
+                        break
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("no reply from Discord")
+                if reply.get("evt") == "ERROR":
                     raise DiscordRejected(f"Discord rejected the status: {reply.get('data', reply)}")
                 return
             except (OSError, ConnectionError, struct.error, ValueError):
@@ -177,12 +193,12 @@ class Relay:
     def update(self, presence):
         with self.lock:
             manga = presence.get("manga")
-            if manga != self.current_manga:
-                self.current_manga = manga
-                self.started_at = int(time.time())
-            self.last_update = time.monotonic()
-            activity = build_activity(presence, self.started_at)
+            started_at = self.started_at if manga == self.current_manga else int(time.time())
+            activity = build_activity(presence, started_at)
             self.ipc.set_activity(activity)
+            # only remember what Discord actually accepted, so a failed clear is retried
+            self.current_manga, self.started_at = manga, started_at
+            self.last_update = time.monotonic()
             print(f"status: {activity['details'] + ' / ' + activity.get('state', '') if activity else 'cleared'}")
 
     def clear_when_idle(self):
@@ -194,10 +210,10 @@ class Relay:
                 if self.current_manga is not None and idle:
                     try:
                         self.ipc.set_activity(None)
+                        self.current_manga = None
                         print("status: cleared (idle)")
                     except Exception as e:
-                        print(f"could not clear status: {e}")
-                    self.current_manga = None
+                        print(f"could not clear status, will retry: {e}")
 
 
 def key_matches(header, key):

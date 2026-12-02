@@ -560,12 +560,13 @@ function LibraryView:openRenameDialog(manga)
           is_enter_default = true,
           callback = function()
             local title = dialog:getInputText()
-            UIManager:close(dialog)
             local response = Backend.setCustomTitle(manga.source.id, manga.id, title)
             if response.type == 'ERROR' then
+              -- keep the dialog open so the typed title is not lost
               ErrorDialog:show(response.message)
               return
             end
+            UIManager:close(dialog)
             self:fetchAndShow(self.current_playlist, nil, { hideTopClose = self.hide_top_close })
             UIManager:close(self)
           end,
