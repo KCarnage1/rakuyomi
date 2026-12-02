@@ -1018,7 +1018,7 @@ function Backend.setDiscordPresence(presence)
   return Backend.requestJson({
     path = "/discord-presence",
     method = "POST",
-    body = presence or {},
+    body = presence or rapidjson.object({}),
   })
 end
 

@@ -146,6 +146,19 @@ class RelayTest(unittest.TestCase):
             self.assertLess(time.monotonic() - started, 3)
             self.assertIsNone(ipc.conn)
 
+    def test_abandoned_worker_cannot_touch_new_connection(self):
+        ipc = relay.DiscordIpc("123")
+        stuck = threading.Event()
+        ipc._worker = threading.Thread(target=stuck.wait, daemon=True)
+        ipc._worker.start()
+        self.addCleanup(stuck.set)
+        with self.assertRaises(TimeoutError):  # waits for the stuck exchange instead of racing it
+            ipc.set_activity(None)
+        ipc._generation = 1
+        ipc._connect = lambda: self.fail("an abandoned worker must not reconnect")
+        with self.assertRaises(TimeoutError):
+            ipc._set_activity_now(None, generation=0)
+
     def test_reports_discord_rejection(self):
         with tempfile.TemporaryDirectory() as tmp:
             discord, post = self.start(tmp, reject=True)

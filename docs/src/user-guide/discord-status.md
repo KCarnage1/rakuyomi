@@ -26,6 +26,8 @@ for example when the e-reader goes to sleep.
    is a key that stops other devices on your network from changing your
    status. The relay creates it on first run and keeps it in
    `~/.rakuyomi-discord-relay-key`, so the address stays the same.
+   The key is sent unencrypted, so only use the relay on a network you
+   trust, like your home Wi-Fi.
 2. **Point Rakuyomi at it.** In Rakuyomi, open **Settings**, then under
    **Network** set **Discord status relay** to that whole address.
 3. Open a chapter. Your Discord status should change within a few seconds.

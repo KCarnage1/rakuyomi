@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use tokio::sync::mpsc;
@@ -20,9 +20,12 @@ pub struct DiscordPresence {
 /// overwrite a newer "now reading". A key in the URL (`http://KEY@host:port`) is
 /// sent as HTTP basic auth. Failures (relay off, PC asleep) are only logged.
 pub fn send_discord_presence(relay_url: &str, presence: DiscordPresence) {
-    static QUEUE: OnceLock<mpsc::UnboundedSender<(String, DiscordPresence)>> = OnceLock::new();
+    type Queue = mpsc::UnboundedSender<(String, DiscordPresence)>;
+    static QUEUE: Mutex<Option<Queue>> = Mutex::new(None);
 
-    let queue = QUEUE.get_or_init(|| {
+    let mut queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+    // the worker dies with its tokio runtime (Android stops and restarts the server), so start a new one
+    if queue.as_ref().is_none_or(|q| q.is_closed()) {
         let (sender, mut receiver) = mpsc::unbounded_channel::<(String, DiscordPresence)>();
         tokio::spawn(async move {
             while let Some((url, presence)) = receiver.recv().await {
@@ -31,11 +34,13 @@ pub fn send_discord_presence(relay_url: &str, presence: DiscordPresence) {
                 }
             }
         });
-        sender
-    });
+        *queue = Some(sender);
+    }
 
     let url = format!("{}/presence", relay_url.trim_end_matches('/'));
-    let _ = queue.send((url, presence));
+    if let Some(queue) = queue.as_ref() {
+        let _ = queue.send((url, presence));
+    }
 }
 
 async fn post(url: &str, presence: &DiscordPresence) -> anyhow::Result<()> {

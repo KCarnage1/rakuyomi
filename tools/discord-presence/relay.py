@@ -94,6 +94,8 @@ class DiscordIpc:
     def __init__(self, client_id):
         self.client_id = client_id
         self.conn = None
+        self._worker = None
+        self._generation = 0
 
     def _connect(self):
         for path in ipc_paths():
@@ -148,18 +150,23 @@ class DiscordIpc:
         worker thread; if Discord hangs, the stuck connection is abandoned and
         the next update opens a fresh one.
         """
+        if self._worker is not None and self._worker.is_alive():
+            # an abandoned exchange is still stuck; never share the connection with it
+            raise TimeoutError("Discord is still not answering")
         result = {}
+        generation = self._generation
 
         def run():
             try:
-                self._set_activity_now(activity)
+                self._set_activity_now(activity, generation)
             except BaseException as e:  # handed to the caller below
                 result["error"] = e
 
-        worker = threading.Thread(target=run, daemon=True)
+        worker = self._worker = threading.Thread(target=run, daemon=True)
         worker.start()
         worker.join(IPC_TIMEOUT * 2 + 1)  # covers the one reconnect attempt
         if worker.is_alive():
+            self._generation += 1  # tells the stuck worker not to reconnect
             stuck, self.conn = self.conn, None
             if stuck is not None:
                 try:
@@ -170,9 +177,11 @@ class DiscordIpc:
         if "error" in result:
             raise result["error"]
 
-    def _set_activity_now(self, activity):
+    def _set_activity_now(self, activity, generation=None):
         # one reconnect attempt covers Discord being restarted while we run
         for attempt in (1, 2):
+            if generation is not None and generation != self._generation:
+                raise TimeoutError("abandoned after a timeout")
             try:
                 if self.conn is None:
                     self._connect()
