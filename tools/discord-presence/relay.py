@@ -106,7 +106,6 @@ class DiscordIpc:
                     conn.connect(path)
             except OSError:
                 continue
-            # shortcut: Windows named pipes get no read timeout, a hung Discord can stall updates there
             self.conn = conn
             self._send(OP_HANDSHAKE, {"v": 1, "client_id": self.client_id})
             op, reply = self._recv()
@@ -143,6 +142,35 @@ class DiscordIpc:
             return op, payload
 
     def set_activity(self, activity):
+        """Sets the activity, giving up after IPC_TIMEOUT on every platform.
+
+        Windows named pipes cannot time out a read, so the exchange runs in a
+        worker thread; if Discord hangs, the stuck connection is abandoned and
+        the next update opens a fresh one.
+        """
+        result = {}
+
+        def run():
+            try:
+                self._set_activity_now(activity)
+            except BaseException as e:  # handed to the caller below
+                result["error"] = e
+
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
+        worker.join(IPC_TIMEOUT * 2 + 1)  # covers the one reconnect attempt
+        if worker.is_alive():
+            stuck, self.conn = self.conn, None
+            if stuck is not None:
+                try:
+                    stuck.close()
+                except OSError:
+                    pass
+            raise TimeoutError("Discord did not answer in time")
+        if "error" in result:
+            raise result["error"]
+
+    def _set_activity_now(self, activity):
         # one reconnect attempt covers Discord being restarted while we run
         for attempt in (1, 2):
             try:

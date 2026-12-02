@@ -7,6 +7,7 @@ import struct
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -126,6 +127,24 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(r.current_manga, "Frieren")  # still known, so the idle sweep retries
         r.update({"manga": None})
         self.assertIsNone(r.current_manga)
+
+    def test_hung_discord_times_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["XDG_RUNTIME_DIR"] = tmp
+            path = os.path.join(tmp, "discord-ipc-0")
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(path)
+            server.listen(1)  # accepts the connection but never answers
+            self.addCleanup(server.close)
+            old = relay.IPC_TIMEOUT
+            relay.IPC_TIMEOUT = 0.3
+            self.addCleanup(setattr, relay, "IPC_TIMEOUT", old)
+            ipc = relay.DiscordIpc("123")
+            started = time.monotonic()
+            with self.assertRaises(OSError):  # TimeoutError is an OSError
+                ipc.set_activity(None)
+            self.assertLess(time.monotonic() - started, 3)
+            self.assertIsNone(ipc.conn)
 
     def test_reports_discord_rejection(self):
         with tempfile.TemporaryDirectory() as tmp:

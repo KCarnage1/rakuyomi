@@ -21,6 +21,7 @@ local langNames = require("utils/languageNames")
 local util = require("util")
 local T = require("ffi/util").template
 local InfoMessage = require("ui/widget/infomessage")
+local ConfirmBox = require("ui/widget/confirmbox")
 
 local DGENERIC_ICON_SIZE = G_defaults:readSetting("DGENERIC_ICON_SIZE")
 local Font = require("ui/font")
@@ -597,22 +598,34 @@ function AvailableSourcesListing:updateAllSources()
     end
 
     local text = T(_("Updated %1 of %2 sources."), updated, #outdated)
-
-    local installed_sources_response = Backend.listInstalledSources()
-    if installed_sources_response.type == 'ERROR' then
-      text = text .. "\n\n" .. _("Could not refresh the list, reopen it to see the new versions:") ..
-          "\n" .. tostring(installed_sources_response.message)
-    else
-      self.installed_sources = installed_sources_response.body
-      self:patchTitleBar()
-      self:updateItems()
-    end
-
     if #failed > 0 then
       text = text .. "\n\n" .. _("Not updated:") .. "\n" .. table.concat(failed, "\n")
     end
-    UIManager:show(InfoMessage:new { text = text })
+    self:refreshInstalledSources(text)
   end)
+end
+
+--- Reloads the installed sources after an update and shows `summary`. If the
+--- reload fails, offers a retry that only reloads, without reinstalling.
+--- @private
+--- @param summary string
+function AvailableSourcesListing:refreshInstalledSources(summary)
+  local response = Backend.listInstalledSources()
+  if response.type ~= 'ERROR' then
+    self.installed_sources = response.body
+    self:patchTitleBar()
+    self:updateItems()
+    UIManager:show(InfoMessage:new { text = summary })
+    return
+  end
+
+  UIManager:show(ConfirmBox:new {
+    text = summary .. "\n\n" .. _("Could not refresh the source list:") .. "\n" .. tostring(response.message),
+    ok_text = _("Retry"),
+    ok_callback = function()
+      self:refreshInstalledSources(summary)
+    end,
+  })
 end
 
 --- Asks which languages of a multi-source keiyoushi APK to install, then
