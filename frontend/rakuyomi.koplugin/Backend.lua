@@ -947,6 +947,21 @@ function Backend.setViewer(source_id, manga_id, viewer)
   })
 end
 
+--- Sets the title shown for a manga in the library. An empty title restores the source's title.
+---@param source_id string
+---@param manga_id string
+---@param title string|nil
+--- @return SuccessfulResponse<nil>|ErrorResponse
+function Backend.setCustomTitle(source_id, manga_id, title)
+  return Backend.requestJson({
+    path = "/mangas/" .. source_id .. "/" .. util.urlEncode(manga_id) .. "/title",
+    method = "POST",
+    body = {
+      title = title
+    }
+  })
+end
+
 --- @alias ChapterSortingMode 'chapter_ascending'|'chapter_descending'
 --- @alias LibraryViewMode 'base' | 'cover' | 'grid'
 --- @alias SearchViewMode 'base' | 'cover' | 'grid'
@@ -1007,6 +1022,18 @@ function Backend.setSettings(settings)
     path = "/settings",
     method = 'PUT',
     body = settings
+  })
+end
+
+--- Tells the backend what is being read, for the Discord status relay.
+--- Does nothing unless a relay URL is set in the settings.
+---@param presence { manga: string?, chapter: string?, source: string?, cover_url: string? }|nil nil clears the status
+--- @return SuccessfulResponse<nil>|ErrorResponse
+function Backend.setDiscordPresence(presence)
+  return Backend.requestJson({
+    path = "/discord-presence",
+    method = "POST",
+    body = presence or rapidjson.object({}),
   })
 end
 
